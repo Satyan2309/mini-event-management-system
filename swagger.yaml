@@ -1,0 +1,482 @@
+openapi: 3.0.3
+info:
+  title: Mini Event Booking System
+  description: RESTful API for browsing events, booking tickets, and recording attendance.
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+
+tags:
+  - name: Events
+    description: Event management
+  - name: Bookings
+    description: Ticket booking
+  - name: Users
+    description: User bookings
+  - name: Attendance
+    description: Event check-in
+
+paths:
+  /events:
+    get:
+      tags: [Events]
+      summary: List all upcoming events
+      description: Returns all events with a date >= today, sorted by date ascending.
+      responses:
+        '200':
+          description: List of upcoming events
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Event'
+              example:
+                success: true
+                data:
+                  - id: 1
+                    title: "Tech Summit 2026"
+                    description: "Annual technology conference"
+                    date: "2026-06-15T10:00:00.000Z"
+                    total_capacity: 200
+                    remaining_tickets: 198
+                    createdAt: "2026-03-01T00:00:00.000Z"
+                    updatedAt: "2026-03-20T00:00:00.000Z"
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags: [Events]
+      summary: Create a new event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventBody'
+            example:
+              title: "Tech Summit 2026"
+              description: "Annual technology conference"
+              date: "2026-06-15T10:00:00Z"
+              total_capacity: 200
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Event'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Book a ticket for a user
+      description: >
+        Books one ticket for the user on the specified event.
+        Uses a database transaction with SELECT FOR UPDATE to prevent race conditions.
+        Returns a unique booking code on success.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingBody'
+            example:
+              user_id: 1
+              event_id: 1
+      responses:
+        '201':
+          description: Ticket booked successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      message:
+                        type: string
+                      data:
+                        $ref: '#/components/schemas/BookingConfirmation'
+              example:
+                success: true
+                message: "Ticket booked successfully"
+                data:
+                  booking_id: 3
+                  booking_code: "A3XK9MP2QR"
+                  booking_date: "2026-03-20T12:00:00.000Z"
+                  event:
+                    id: 1
+                    title: "Tech Summit 2026"
+                    date: "2026-06-15T10:00:00.000Z"
+                  user:
+                    id: 1
+                    name: "Alice Johnson"
+                    email: "alice@example.com"
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: No tickets available or already booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: "No tickets available for this event"
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/bookings:
+    get:
+      tags: [Users]
+      summary: Get all bookings for a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: User ID
+      responses:
+        '200':
+          description: User and their bookings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserBookings'
+              example:
+                success: true
+                data:
+                  user:
+                    id: 1
+                    name: "Alice Johnson"
+                    email: "alice@example.com"
+                  bookings:
+                    - id: 3
+                      event_id: 1
+                      booking_date: "2026-03-20T12:00:00.000Z"
+                      booking_code: "A3XK9MP2QR"
+                      event:
+                        id: 1
+                        title: "Tech Summit 2026"
+                        date: "2026-06-15T10:00:00.000Z"
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /events/{id}/attendance:
+    post:
+      tags: [Attendance]
+      summary: Record attendance using booking code
+      description: >
+        Accepts a booking code and marks the attendee as checked in.
+        Returns the total number of tickets booked for the event.
+        A code can only be used once — subsequent attempts return 409.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceBody'
+            example:
+              code: "A3XK9MP2QR"
+      responses:
+        '201':
+          description: Attendance recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      message:
+                        type: string
+                      data:
+                        $ref: '#/components/schemas/AttendanceConfirmation'
+              example:
+                success: true
+                message: "Attendance recorded"
+                data:
+                  booking_code: "A3XK9MP2QR"
+                  attendee:
+                    id: 1
+                    name: "Alice Johnson"
+                    email: "alice@example.com"
+                  event:
+                    id: 1
+                    title: "Tech Summit 2026"
+                  entry_time: "2026-06-15T10:05:00.000Z"
+                  total_tickets_booked_for_event: 45
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Attendee already checked in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: "Attendee already checked in"
+                data:
+                  entry_time: "2026-06-15T10:05:00.000Z"
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  schemas:
+    SuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+
+    Event:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date-time
+        total_capacity:
+          type: integer
+        remaining_tickets:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateEventBody:
+      type: object
+      required: [title, date, total_capacity]
+      properties:
+        title:
+          type: string
+          example: "Tech Summit 2026"
+        description:
+          type: string
+          example: "Annual technology conference"
+        date:
+          type: string
+          format: date-time
+          example: "2026-06-15T10:00:00Z"
+        total_capacity:
+          type: integer
+          minimum: 1
+          example: 200
+
+    CreateBookingBody:
+      type: object
+      required: [user_id, event_id]
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+          example: 1
+        event_id:
+          type: integer
+          minimum: 1
+          example: 1
+
+    AttendanceBody:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          example: "A3XK9MP2QR"
+
+    BookingConfirmation:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+        booking_code:
+          type: string
+        booking_date:
+          type: string
+          format: date-time
+        event:
+          type: object
+          properties:
+            id:
+              type: integer
+            title:
+              type: string
+            date:
+              type: string
+              format: date-time
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+
+    UserBookings:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+        bookings:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              event_id:
+                type: integer
+              booking_date:
+                type: string
+                format: date-time
+              booking_code:
+                type: string
+              event:
+                $ref: '#/components/schemas/Event'
+
+    AttendanceConfirmation:
+      type: object
+      properties:
+        booking_code:
+          type: string
+        attendee:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+        event:
+          type: object
+          properties:
+            id:
+              type: integer
+            title:
+              type: string
+        entry_time:
+          type: string
+          format: date-time
+        total_tickets_booked_for_event:
+          type: integer
+
+    ValidationErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: "User not found"
+
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorEnvelope'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ValidationErrorDetail'
+          example:
+            success: false
+            message: "Validation failed"
+            errors:
+              - field: "total_capacity"
+                message: "Capacity must be a positive integer"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: "Internal server error"

@@ -1,0 +1,374 @@
+{
+  "info": {
+    "name": "Event Booking System",
+    "description": "Mini Event Management System API collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "event_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "booking_code",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "List All Upcoming Events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Returns all events with date >= today, sorted by date ascending."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.collectionVariables.set('event_id', res.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tech Summit 2026\",\n  \"description\": \"Annual technology conference with workshops and keynotes.\",\n  \"date\": \"2026-09-15T10:00:00Z\",\n  \"total_capacity\": 200\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Creates a new event. Sets event_id variable automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Event - Validation Error (past date)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Old Event\",\n  \"date\": \"2020-01-01T10:00:00Z\",\n  \"total_capacity\": 50\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Should return 422 - date is in the past."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Event - Missing Fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Incomplete Event\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Should return 422 - missing date and total_capacity."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Book a Ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data) {",
+                  "  pm.collectionVariables.set('booking_code', res.data.booking_code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{user_id}},\n  \"event_id\": {{event_id}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            },
+            "description": "Books a ticket. Saves booking_code to collection variable automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Book a Ticket - Duplicate (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{user_id}},\n  \"event_id\": {{event_id}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            },
+            "description": "Should return 409 - user already booked this event."
+          },
+          "response": []
+        },
+        {
+          "name": "Book a Ticket - User Not Found (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 99999,\n  \"event_id\": {{event_id}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            },
+            "description": "Should return 404 - user does not exist."
+          },
+          "response": []
+        },
+        {
+          "name": "Book a Ticket - Validation Error",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"abc\",\n  \"event_id\": -1\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            },
+            "description": "Should return 422 - invalid field types."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get User Bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}", "bookings"]
+            },
+            "description": "Retrieves all bookings made by a specific user."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Bookings - Not Found (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/99999/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["users", "99999", "bookings"]
+            },
+            "description": "Should return 404 - user does not exist."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Bookings - Invalid ID (422)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/abc/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["users", "abc", "bookings"]
+            },
+            "description": "Should return 422 - ID must be a positive integer."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Attendance",
+      "item": [
+        {
+          "name": "Record Attendance",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{booking_code}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/attendance",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "attendance"]
+            },
+            "description": "Records attendance using booking code. Returns total tickets booked for the event."
+          },
+          "response": []
+        },
+        {
+          "name": "Record Attendance - Already Checked In (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{booking_code}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/attendance",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "attendance"]
+            },
+            "description": "Should return 409 - attendee already checked in."
+          },
+          "response": []
+        },
+        {
+          "name": "Record Attendance - Invalid Code (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"INVALIDCODE\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/attendance",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "attendance"]
+            },
+            "description": "Should return 404 - booking code not found for this event."
+          },
+          "response": []
+        },
+        {
+          "name": "Record Attendance - Missing Code (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/attendance",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "attendance"]
+            },
+            "description": "Should return 422 - code field is required."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Server health check."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
